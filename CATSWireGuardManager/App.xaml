@@ -1,0 +1,10 @@
+﻿<Application x:Class="CATSWireGuardManager.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:CATSWireGuardManager"
+             xmlns:converters="clr-namespace:CATSWireGuardManager.Converters"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <converters:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
+    </Application.Resources>
+</Application>

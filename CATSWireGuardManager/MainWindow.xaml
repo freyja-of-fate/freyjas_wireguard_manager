@@ -1,0 +1,267 @@
+﻿<Window x:Class="CATSWireGuardManager.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:CATSWireGuardManager.ViewModels"
+        Title="CAT's WireGuard Manager" Height="520" Width="420"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize"
+        Background="#1a1a2e">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="RunningBrush" Color="#00d26a"/>
+        <SolidColorBrush x:Key="StoppedBrush" Color="#ff4757"/>
+        <SolidColorBrush x:Key="InactiveBrush" Color="#747d8c"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#6c5ce7"/>
+        <SolidColorBrush x:Key="ButtonBrush" Color="#2d2d44"/>
+        <SolidColorBrush x:Key="ButtonHoverBrush" Color="#3d3d54"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#ffffff"/>
+        <SolidColorBrush x:Key="MutedTextBrush" Color="#a0a0b0"/>
+        <SolidColorBrush x:Key="CardBrush" Color="#16213e"/>
+        <SolidColorBrush x:Key="HeaderBrush" Color="#0f0f1a"/>
+
+        <Style x:Key="ModernButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource ButtonBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" 
+                                CornerRadius="6" Padding="12,8">
+                            <ContentPresenter HorizontalAlignment="Center" 
+                                            VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource ButtonHoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.4"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource ModernButton}">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#7d6cf7"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="IconButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" 
+                                            VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                    <Setter Property="Background" Value="{StaticResource ButtonBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Toggle Switch Style -->
+        <Style x:Key="ToggleSwitch" TargetType="CheckBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid>
+                            <Border x:Name="SwitchTrack" 
+                                    Width="50" Height="26" 
+                                    CornerRadius="13"
+                                    Background="{StaticResource InactiveBrush}"
+                                    Padding="3">
+                                <Border x:Name="SwitchThumb" 
+                                        Width="20" Height="20"
+                                        CornerRadius="10"
+                                        Background="White"
+                                        HorizontalAlignment="Left"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="SwitchTrack" Property="Background" 
+                                        Value="{StaticResource RunningBrush}"/>
+                                <Setter TargetName="SwitchThumb" Property="HorizontalAlignment" 
+                                        Value="Right"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="SwitchTrack" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Window.DataContext>
+        <vm:MainViewModel/>
+    </Window.DataContext>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header Bar -->
+        <Border Grid.Row="0" Background="{StaticResource HeaderBrush}" Padding="20,15">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="CAT's Wireguard Manager" FontSize="20" 
+                           FontWeight="Bold" Foreground="{StaticResource TextBrush}" 
+                           VerticalAlignment="Center"/>
+
+                <Button Grid.Column="1" Style="{StaticResource IconButton}" 
+                        Click="OnSettingsClick" ToolTip="Settings">
+                    <Path Width="20" Height="20" 
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Stretch="Uniform"
+                          Data="M12 15.5A3.5 3.5 0 0 1 8.5 12A3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5a3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97c0-.33-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1c0 .33.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Main Content -->
+        <Grid Grid.Row="1" Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Status Card -->
+            <Border Grid.Row="0" Background="{StaticResource CardBrush}" 
+                    CornerRadius="10" Padding="15" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="12" Height="12" Margin="0,0,10,0" 
+                                     VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{StaticResource InactiveBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Status}" Value="Running">
+                                                <Setter Property="Fill" Value="{StaticResource RunningBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}" Value="Stopped">
+                                                <Setter Property="Fill" Value="{StaticResource StoppedBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="Status: " Foreground="{StaticResource MutedTextBrush}" 
+                                       FontSize="14" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextBrush}" 
+                                       FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Server Card -->
+            <Border Grid.Row="1" Background="{StaticResource CardBrush}" 
+                    CornerRadius="10" Padding="15" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Current Server" Foreground="{StaticResource MutedTextBrush}" 
+                                   FontSize="12" Margin="0,0,0,5"/>
+                        <TextBlock Text="{Binding ServerName}" Foreground="{StaticResource TextBrush}" 
+                                   FontSize="16" FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Change" Width="70" Height="30" 
+                            Style="{StaticResource ModernButton}" Click="OnSelectServerClick"/>
+                </Grid>
+            </Border>
+
+            <!-- Kill Switch Card -->
+            <Border Grid.Row="2" Background="{StaticResource CardBrush}" 
+                    CornerRadius="10" Padding="15" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Kill Switch" Foreground="{StaticResource MutedTextBrush}" 
+                                   FontSize="12" Margin="0,0,0,5"/>
+                        <TextBlock Text="{Binding KillSwitchStatusText}" 
+                                   Foreground="{StaticResource TextBrush}" 
+                                   FontSize="16" FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <CheckBox Grid.Column="1" 
+                              IsChecked="{Binding KillSwitchEnabled, Mode=TwoWay}"
+                              Style="{StaticResource ToggleSwitch}"
+                              VerticalAlignment="Center"
+                              IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}, FallbackValue=True}"/>
+                </Grid>
+            </Border>
+
+            <!-- Error Message -->
+            <TextBlock Grid.Row="3" Text="{Binding ErrorMessage}" FontSize="12" 
+                       Foreground="{StaticResource StoppedBrush}" Margin="0,0,0,12" 
+                       TextWrapping="Wrap" Height="28"/>
+
+            <!-- Tunnel Actions -->
+            <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" 
+                        Margin="0,0,0,12">
+                <Button Content="Create Tunnel" Width="110" Height="40" Margin="5,0" 
+                        Style="{StaticResource ModernButton}" 
+                        Command="{Binding CreateTunnelCommand}"/>
+                <Button Content="Delete Tunnel" Width="110" Height="40" Margin="5,0" 
+                        Style="{StaticResource ModernButton}" 
+                        Command="{Binding DeleteTunnelCommand}"/>
+            </StackPanel>
+
+            <!-- Connect/Disconnect -->
+            <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Center" 
+                        VerticalAlignment="Top" Margin="0,0,0,15">
+                <Button Content="Connect" Width="110" Height="40" Margin="5,0" 
+                        Style="{StaticResource ActionButton}" 
+                        Command="{Binding ConnectCommand}"/>
+                <Button Content="Disconnect" Width="110" Height="40" Margin="5,0" 
+                        Style="{StaticResource ModernButton}" 
+                        Command="{Binding DisconnectCommand}"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
