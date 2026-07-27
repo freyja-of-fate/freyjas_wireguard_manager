@@ -1,7 +1,7 @@
 ﻿using System.Windows;
-using CATSWireGuardManager.Services;
+using FreyjasWireGuardManager.Services;
 
-namespace CATSWireGuardManager
+namespace FreyjasWireGuardManager
 {
     public partial class App : Application
     {

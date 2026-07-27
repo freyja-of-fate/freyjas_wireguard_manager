@@ -1,10 +1,10 @@
 ﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using CATSWireGuardManager.Services;
-using CATSWireGuardManager.ViewModels;
+using FreyjasWireGuardManager.Services;
+using FreyjasWireGuardManager.ViewModels;
 
-namespace CATSWireGuardManager.Views
+namespace FreyjasWireGuardManager.Views
 {
     public partial class ServerSelectionWindow : Window
     {

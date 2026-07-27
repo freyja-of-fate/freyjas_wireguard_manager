@@ -1,8 +1,8 @@
 ﻿using System.Windows;
-using CATSWireGuardManager.ViewModels;
-using CATSWireGuardManager.Views;
+using FreyjasWireGuardManager.ViewModels;
+using FreyjasWireGuardManager.Views;
 
-namespace CATSWireGuardManager
+namespace FreyjasWireGuardManager
 {
     public partial class MainWindow : Window
     {

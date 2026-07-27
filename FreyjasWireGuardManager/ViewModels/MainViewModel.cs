@@ -4,10 +4,10 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
-using CATSWireGuardManager.Models;
-using CATSWireGuardManager.Services;
+using FreyjasWireGuardManager.Models;
+using FreyjasWireGuardManager.Services;
 
-namespace CATSWireGuardManager.ViewModels
+namespace FreyjasWireGuardManager.ViewModels
 {
     public class MainViewModel : INotifyPropertyChanged
     {

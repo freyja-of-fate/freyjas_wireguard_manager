@@ -1,13 +1,13 @@
 ﻿using System;
 using System.IO;
 
-namespace CATSWireGuardManager.Services
+namespace FreyjasWireGuardManager.Services
 {
     public static class AppSettings
     {
         private static string _configDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "CATSWireGuardManager"
+            "FreyjasWireGuardManager"
         );
 
         public static string WireGuardExe { get; } = @"C:\Program Files\WireGuard\wireguard.exe";

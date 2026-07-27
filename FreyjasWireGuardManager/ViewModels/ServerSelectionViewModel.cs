@@ -1,9 +1,9 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using CATSWireGuardManager.Services;
+using FreyjasWireGuardManager.Services;
 
-namespace CATSWireGuardManager.ViewModels
+namespace FreyjasWireGuardManager.ViewModels
 {
     public class ServerSelectionViewModel : INotifyPropertyChanged
     {

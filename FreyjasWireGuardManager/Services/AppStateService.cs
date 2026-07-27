@@ -1,9 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.Text.Json;
-using CATSWireGuardManager.Models;
+using FreyjasWireGuardManager.Models;
 
-namespace CATSWireGuardManager.Services
+namespace FreyjasWireGuardManager.Services
 {
     public class AppStateService
     {

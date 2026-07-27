@@ -1,9 +1,9 @@
 ﻿using System.IO;
 using System.Windows;
 using Microsoft.Win32;
-using CATSWireGuardManager.Services;
+using FreyjasWireGuardManager.Services;
 
-namespace CATSWireGuardManager.Views
+namespace FreyjasWireGuardManager.Views
 {
     public partial class SettingsWindow : Window
     {

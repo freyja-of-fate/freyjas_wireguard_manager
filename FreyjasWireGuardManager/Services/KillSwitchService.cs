@@ -6,7 +6,7 @@ using System.Linq;
 using System.Net.NetworkInformation;
 using System.Text;
 
-namespace CATSWireGuardManager.Services
+namespace FreyjasWireGuardManager.Services
 {
     public class KillSwitchService
     {

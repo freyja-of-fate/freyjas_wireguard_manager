@@ -2,7 +2,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace CATSWireGuardManager.Services
+namespace FreyjasWireGuardManager.Services
 {
     public class AppSettingsModel
     {
@@ -21,7 +21,7 @@ namespace CATSWireGuardManager.Services
         public SettingsService()
         {
             var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var appFolder = Path.Combine(appDataPath, "CATSWireGuardManager");
+            var appFolder = Path.Combine(appDataPath, "FreyjasWireGuardManager");
             Directory.CreateDirectory(appFolder);
             _settingsFilePath = Path.Combine(appFolder, SettingsFileName);
             _settings = Load();

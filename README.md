@@ -1,8 +1,8 @@
-# CAT's WireGuard Manager
+# Freyja's WireGuard Manager
 
 A modern Windows desktop application for managing WireGuard VPN connections with built-in firewall kill-switch functionality.
 
-Download the latest version: [Releases](https://github.com/catheos/cats_wireguard_manager/releases)
+Download the latest version: [Releases](https://github.com/freyja-of-fate/freyjas_wireguard_manager/releases)
 
 Prerequisites:
 - Windows 10 or later

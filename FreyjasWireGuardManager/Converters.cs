@@ -2,7 +2,7 @@
 using System.Globalization;
 using System.Windows.Data;
 
-namespace CATSWireGuardManager.Converters
+namespace FreyjasWireGuardManager.Converters
 {
     public class InverseBooleanConverter : IValueConverter
     {

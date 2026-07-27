@@ -1,4 +1,4 @@
-﻿namespace CATSWireGuardManager.Models
+﻿namespace FreyjasWireGuardManager.Models
 {
     public class AppState
     {

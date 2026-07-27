@@ -6,7 +6,7 @@ using System.ServiceProcess;
 
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows")]
 
-namespace CATSWireGuardManager.Services
+namespace FreyjasWireGuardManager.Services
 {
     public class WireGuardService
     {
