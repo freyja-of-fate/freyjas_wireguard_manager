@@ -53,7 +53,7 @@ namespace FreyjasWireGuardManager.ViewModels
                     _killSwitchEnabled = value;
                     OnPropertyChanged(nameof(KillSwitchEnabled));
                     OnPropertyChanged(nameof(KillSwitchStatusText));
-                    ToggleKillSwitch(value);
+                    _ = ToggleKillSwitch(value);
                 }
             }
         }
@@ -66,11 +66,14 @@ namespace FreyjasWireGuardManager.ViewModels
         public RelayCommand CreateTunnelCommand { get; }
         public RelayCommand DeleteTunnelCommand { get; }
 
-        public MainViewModel()
+        public MainViewModel(
+            WireGuardService wgService,
+            KillSwitchService killSwitchService,
+            AppStateService stateService)
         {
-            _wgService = new WireGuardService();
-            _killSwitchService = new KillSwitchService();
-            _stateService = new AppStateService();
+            _wgService = wgService;
+            _killSwitchService = killSwitchService;
+            _stateService = stateService;
 
             ConnectCommand = new RelayCommand(Connect, CanConnect);
             DisconnectCommand = new RelayCommand(Disconnect, CanDisconnect);
@@ -189,7 +192,7 @@ namespace FreyjasWireGuardManager.ViewModels
 
             try
             {
-                File.Copy(server.ConfigPath, AppSettings.Wg0ConfigPath, overwrite: true);
+                _wgService.ApplyConfig(server.ConfigPath);
             }
             catch (Exception ex)
             {
@@ -199,22 +202,22 @@ namespace FreyjasWireGuardManager.ViewModels
             RefreshCommands();
         }
 
-        private void ToggleKillSwitch(bool enable)
+        private async Task ToggleKillSwitch(bool enable)
         {
             IsBusy = true;
             RefreshCommands();
 
-            Task.Run(() =>
+            await Task.Run(async () =>
             {
                 try
                 {
                     if (enable)
                     {
-                        _killSwitchService.Enable();
+                        await _killSwitchService.EnableAsync();
                     }
                     else
                     {
-                        _killSwitchService.Disable();
+                        await _killSwitchService.DisableAsync();
                     }
 
                     Application.Current.Dispatcher.Invoke(() =>
@@ -254,7 +257,7 @@ namespace FreyjasWireGuardManager.ViewModels
             {
                 try
                 {
-                    File.Copy(_server.ConfigPath, AppSettings.Wg0ConfigPath, overwrite: true);
+                    File.Copy(_server.ConfigPath, AppSettings.FWGConfigPath, overwrite: true);
                     _wgService.StartTunnel();
 
                     Application.Current.Dispatcher.Invoke(() =>
@@ -323,7 +326,7 @@ namespace FreyjasWireGuardManager.ViewModels
             {
                 try
                 {
-                    if (!File.Exists(AppSettings.Wg0ConfigPath))
+                    if (!File.Exists(AppSettings.FWGConfigPath))
                     {
                         Application.Current.Dispatcher.Invoke(() =>
                         {
@@ -332,7 +335,7 @@ namespace FreyjasWireGuardManager.ViewModels
                         return;
                     }
 
-                    _wgService.CreateTunnel(AppSettings.Wg0ConfigPath);
+                    _wgService.CreateTunnel(AppSettings.FWGConfigPath);
 
                     Application.Current.Dispatcher.Invoke(() =>
                     {

@@ -7,11 +7,17 @@ namespace FreyjasWireGuardManager.Views
 {
     public partial class SettingsWindow : Window
     {
-        private readonly WireGuardService _wgService = new();
+        private readonly WireGuardService _wgService;
+        private readonly SettingsService _settings;
         private bool _isLoading = true;
 
-        public SettingsWindow()
+        public SettingsWindow(
+            WireGuardService wgService,
+            SettingsService settings)
         {
+            _wgService = wgService;
+            _settings = settings;
+
             InitializeComponent();
             LoadSettings();
             _isLoading = false;
@@ -19,10 +25,14 @@ namespace FreyjasWireGuardManager.Views
 
         private void LoadSettings()
         {
-            var settings = App.Settings.GetSettings();
+            var settings = _settings.GetSettings();
             var path = settings.ConfigDirectory ?? AppSettings.ConfigDirectory;
+
             ConfigPathText.Text = path;
             ConfigPathText.ToolTip = path;
+
+            // Load Tailscale setting
+            TailscaleCheckBox.IsChecked = settings.TailscaleIntegration;
 
             // Load auto-start setting
             if (_wgService.ServiceExists())
@@ -55,7 +65,7 @@ namespace FreyjasWireGuardManager.Views
                 Directory.CreateDirectory(newPath);
                 Directory.CreateDirectory(Path.Combine(newPath, "servers"));
 
-                App.Settings.SetConfigDirectory(newPath);
+                _settings.SetConfigDirectory(newPath);
 
                 ConfigPathText.Text = newPath;
                 ConfigPathText.ToolTip = newPath;
@@ -65,6 +75,18 @@ namespace FreyjasWireGuardManager.Views
             }
         }
 
+        private void OnTailscaleChecked(object sender, RoutedEventArgs e)
+        {
+            if (_isLoading) return;
+            _settings.SetTailscaleIntegration(true);
+        }
+
+        private void OnTailscaleUnchecked(object sender, RoutedEventArgs e)
+        {
+            if (_isLoading) return;
+            _settings.SetTailscaleIntegration(false);
+        }
+
         private void OnAutoStartChecked(object sender, RoutedEventArgs e)
         {
             if (_isLoading) return;
@@ -72,7 +94,7 @@ namespace FreyjasWireGuardManager.Views
             if (_wgService.ServiceExists())
             {
                 _wgService.SetAutoStart(true);
-                App.Settings.SetAutoStartOnBoot(true);
+                _settings.SetAutoStartOnBoot(true);
             }
         }
 
@@ -83,7 +105,7 @@ namespace FreyjasWireGuardManager.Views
             if (_wgService.ServiceExists())
             {
                 _wgService.SetAutoStart(false);
-                App.Settings.SetAutoStartOnBoot(false);
+                _settings.SetAutoStartOnBoot(false);
             }
         }
 

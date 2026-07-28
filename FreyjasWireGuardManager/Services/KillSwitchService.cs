@@ -1,389 +1,349 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
-using System.Text;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using NetFwTypeLib;
 
 namespace FreyjasWireGuardManager.Services
 {
+    /// <summary>
+    /// Manages network isolation rules via Windows Defender Firewall COM API (INetFwPolicy2)
+    /// to prevent DNS and raw IP leaks when the VPN tunnel is disconnected.
+    /// </summary>
     public class KillSwitchService
     {
-        private const string WireGuardInterfacePattern = "WireGuard";
         private const string TailscaleInterfaceName = "Tailscale";
         private const string RulePrefix = "_Killswitch";
+        private const string TailscaleRuleName = "_Killswitch_Allow_Tailscale";
 
-        public bool IsEnabled()
+        private readonly INetFwPolicy2 _policy;
+        private readonly SettingsService _settingsService;
+        private readonly TailscaleDerpService _tailscaleService;
+
+        // Tracks explicit user intent to avoid false re-activation when tunnel events fire
+        private bool _userWantsKillSwitch = false;
+
+        public KillSwitchService(SettingsService settingsService, TailscaleDerpService tailscaleService)
         {
-            try
-            {
-                var rules = GetKillSwitchRules();
-                return rules.Any(r => r.Enabled);
-            }
-            catch
-            {
-                return false;
-            }
+            _settingsService = settingsService;
+            _tailscaleService = tailscaleService;
+
+            Type policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2")
+                ?? throw new InvalidOperationException("Windows Firewall COM API unavailable.");
+
+            _policy = (INetFwPolicy2)Activator.CreateInstance(policyType)!;
+
+            // Listen for live setting updates to keep firewall rules synchronized
+            _settingsService.SettingsChanged += OnSettingsChanged;
         }
 
-        public void Enable()
+        /// <summary>
+        /// Returns the user's intended state for the KillSwitch.
+        /// </summary>
+        public bool IsEnabled() => _userWantsKillSwitch;
+
+        /// <summary>
+        /// Enforces physical interface block rules and configures tunnel exception rules.
+        /// </summary>
+        public async Task EnableAsync()
         {
-            var vpnInterfaces = GetVpnInterfaces();
-            var nonVpnInterfaces = GetNonVpnInterfaces(vpnInterfaces);
+            _userWantsKillSwitch = true;
+            Log("Starting KillSwitch Enable sequence...");
 
-            // Allow VPN interfaces
-            foreach (var iface in vpnInterfaces)
-            {
-                CreateOrEnableFirewallRule($"Allow {iface}", iface, "allow");
-            }
+            // Query active adapters in a single OS call to prevent repeated NDIS enumeration overhead
+            var activeAdapters = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(a => a.OperationalStatus == OperationalStatus.Up)
+                .ToList();
 
-            // Block non-VPN interfaces (IPv4)
-            foreach (var iface in nonVpnInterfaces)
-            {
-                CreateOrEnableFirewallRule($"Block All {iface}", iface, "block");
-            }
+            var vpnInterfaces = GetVpnInterfaces(activeAdapters);
+            Log($"Discovered Active VPN Interfaces ({vpnInterfaces.Count}): {string.Join(", ", vpnInterfaces)}");
 
-            // Block non-VPN interfaces (IPv6 via netsh)
-            foreach (var iface in nonVpnInterfaces)
-            {
-                CreateOrEnableIPv6BlockRule(iface);
-            }
+            var nonVpnInterfaces = GetNonVpnInterfaces(activeAdapters, vpnInterfaces);
+            Log($"Discovered Non-VPN Interfaces ({nonVpnInterfaces.Count}): {string.Join(", ", nonVpnInterfaces)}");
 
-            // Disable IPv6 on non-VPN interfaces
-            DisableIPv6OnInterfaces(nonVpnInterfaces);
+            // Apply block rules to physical adapters first to ensure zero outbound packet leaks
+            ApplyBlockRules(nonVpnInterfaces);
 
-            // Enable Tailscale rules
-            EnableTailscaleRules(true);
+            // Only permit traffic on VPN interfaces that are actively up to avoid COM resolution timeouts
+            ApplyAllowRules(vpnInterfaces);
+
+            // Synchronize Tailscale rules based on current configuration
+            await SyncTailscaleRuleStateAsync();
+
+            Log("KillSwitch Enable sequence completed.");
         }
 
-        public void Disable()
+        /// <summary>
+        /// Clears all active firewall rules managed by this service.
+        /// </summary>
+        public Task DisableAsync()
         {
-            // Disable all killswitch rules
-            var rules = GetKillSwitchRules();
-            foreach (var rule in rules)
-            {
-                RunNetSh($"advfirewall firewall set rule name=\"{rule.Name}\" new enable=no");
-            }
+            _userWantsKillSwitch = false;
+            Log("Disabling KillSwitch rules...");
 
-            // Disable IPv6 block rules
-            foreach (var iface in GetAllInterfaceNames())
-            {
-                RunNetSh($"advfirewall firewall set rule name=\"{RulePrefix} - Block All IPv6 {iface}\" new enable=no");
-            }
+            RemoveAllKillswitchRules();
 
-            // Re-enable IPv6
-            EnableIPv6OnInterfaces();
-
-            // Disable Tailscale rules
-            EnableTailscaleRules(false);
-
-            // Reset firewall policy
-            RunNetSh("advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound");
-
-            // Clean up state file
-            var stateFilePath = AppSettings.KillSwitchStatePath;
-            if (File.Exists(stateFilePath))
-            {
-                File.Delete(stateFilePath);
-            }
+            Log("KillSwitch Disabled completely.");
+            return Task.CompletedTask;
         }
 
-        public List<string> GetVpnInterfaces()
+        /// <summary>
+        /// Identifies virtual VPN interface adapters present in active memory.
+        /// </summary>
+        public List<string> GetVpnInterfaces(List<NetworkInterface>? activeAdapters = null)
         {
-            var vpnInterfaces = new List<string>();
+            activeAdapters ??= NetworkInterface.GetAllNetworkInterfaces().ToList();
+            var vpn = new List<string>();
+            string targetVpn = AppSettings.InterfaceName;
 
-            try
+            foreach (var adapter in activeAdapters)
             {
-                var adapters = NetworkInterface.GetAllNetworkInterfaces();
-                foreach (var adapter in adapters)
+                if (adapter.Name.Contains(targetVpn, StringComparison.OrdinalIgnoreCase) ||
+                    adapter.Description.Contains(targetVpn, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (adapter.Description.Contains(WireGuardInterfacePattern, StringComparison.OrdinalIgnoreCase) ||
-                        adapter.Name.Contains(WireGuardInterfacePattern, StringComparison.OrdinalIgnoreCase))
-                    {
-                        vpnInterfaces.Add(adapter.Name);
-                    }
+                    vpn.Add(adapter.Name);
+                }
 
-                    if (adapter.Name.Equals(TailscaleInterfaceName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        vpnInterfaces.Add(adapter.Name);
-                    }
+                if (adapter.Name.Equals(TailscaleInterfaceName, StringComparison.OrdinalIgnoreCase))
+                {
+                    vpn.Add(adapter.Name);
                 }
             }
-            catch { }
 
-            return vpnInterfaces.Distinct().ToList();
+            return vpn.Distinct().ToList();
         }
 
-        public List<string> GetNonVpnInterfaces(List<string>? vpnInterfaces = null)
+        /// <summary>
+        /// Filters physical network adapters while excluding loopbacks, virtual switches, and hypervisors.
+        /// </summary>
+        public List<string> GetNonVpnInterfaces(List<NetworkInterface> activeAdapters, List<string> vpnInterfaces)
         {
-            vpnInterfaces ??= GetVpnInterfaces();
             var nonVpn = new List<string>();
 
-            try
+            foreach (var adapter in activeAdapters)
             {
-                var adapters = NetworkInterface.GetAllNetworkInterfaces();
-                foreach (var adapter in adapters)
+                if (adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    continue;
+
+                string name = adapter.Name;
+                string desc = adapter.Description;
+
+                // Exclude virtual hypervisor switches and system filter drivers to avoid COM exceptions
+                if (name.Contains("vSwitch", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("vEthernet", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("VirtualBox", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("VMware", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("Filter", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("QoS", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("LightWeight", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("*") ||
+                    name.Contains("-"))
                 {
-                    if (adapter.OperationalStatus != OperationalStatus.Up)
-                        continue;
+                    continue;
+                }
 
-                    if (adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)
-                        continue;
-
-                    if (adapter.Name.StartsWith("isatap", StringComparison.OrdinalIgnoreCase) ||
-                        adapter.Name.StartsWith("Tunnel", StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    if (!vpnInterfaces.Contains(adapter.Name))
-                    {
-                        nonVpn.Add(adapter.Name);
-                    }
+                if (!vpnInterfaces.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    nonVpn.Add(name);
                 }
             }
-            catch { }
 
             return nonVpn;
         }
 
-        public List<string> GetAllInterfaceNames()
+        private async void OnSettingsChanged()
         {
-            var names = new List<string>();
-            try
+            // If the KillSwitch is running, dynamically update Tailscale rules when settings change live
+            if (_userWantsKillSwitch)
             {
-                var adapters = NetworkInterface.GetAllNetworkInterfaces();
-                foreach (var adapter in adapters)
+                Log("Settings modified while KillSwitch is active. Syncing Tailscale rule state...");
+                await SyncTailscaleRuleStateAsync();
+            }
+        }
+
+        private Task SyncTailscaleRuleStateAsync()
+        {
+            var settings = _settingsService.GetSettings();
+
+            if (settings.TailscaleIntegration)
+            {
+                _ = Task.Run(async () =>
                 {
-                    names.Add(adapter.Name);
-                }
-            }
-            catch { }
-            return names;
-        }
+                    try
+                    {
+                        Log("Fetching Tailscale IPs for live sync...");
+                        var tsIps = await _tailscaleService.GetTailscaleIpsAsync();
 
-        private void CreateOrEnableFirewallRule(string ruleSuffix, string interfaceName, string action)
-        {
-            string ruleName = $"{RulePrefix} - {ruleSuffix}";
-            string direction = "out";
-            string actionParam = action == "allow" ? "allow" : "block";
-
-            // Check if rule exists
-            var existing = RunNetSh($"advfirewall firewall show rule name=\"{ruleName}\"");
-
-            if (existing.Contains("Rule Name:"))
-            {
-                // Enable existing rule
-                RunNetSh($"advfirewall firewall set rule name=\"{ruleName}\" new enable=yes");
+                        // Double check user didn't turn off KillSwitch while awaiting network response
+                        if (_userWantsKillSwitch)
+                        {
+                            ApplyTailscaleRule(tsIps);
+                            Log("Tailscale rule applied/updated dynamically.");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log($"[WARNING] Failed syncing Tailscale IPs: {ex.Message}");
+                    }
+                });
             }
             else
             {
-                // Create new rule
-                RunNetSh($"advfirewall firewall add rule name=\"{ruleName}\" dir={direction} action={actionParam} interface=\"{interfaceName}\"");
+                // Instantly purge the rule if the user toggled Tailscale integration OFF
+                RemoveTailscaleRule();
+                Log("Tailscale integration disabled in settings. Purged Tailscale rule.");
             }
+
+            return Task.CompletedTask;
         }
 
-        private void CreateOrEnableIPv6BlockRule(string interfaceName)
+        private void ApplyAllowRules(List<string> interfaces)
         {
-            string ruleName = $"{RulePrefix} - Block All IPv6 {interfaceName}";
-
-            var existing = RunNetSh($"advfirewall firewall show rule name=\"{ruleName}\"");
-
-            if (existing.Contains("Rule Name:"))
-            {
-                RunNetSh($"advfirewall firewall set rule name=\"{ruleName}\" new enable=yes");
-            }
-            else
-            {
-                RunNetSh($"advfirewall firewall add rule name=\"{ruleName}\" dir=out action=block interface=\"{interfaceName}\" remoteip=::/0");
-            }
-        }
-
-        private void EnableTailscaleRules(bool enabled)
-        {
-            try
-            {
-                string enableStr = enabled ? "yes" : "no";
-
-                // Use PowerShell for Tailscale rules since they have wildcards
-                var script = $@"
-                    $rules = Get-NetFirewallRule -DisplayName '_TailscaleAllow-*' -ErrorAction SilentlyContinue
-                    if ($rules) {{
-                        $rules | Set-NetFirewallRule -Enabled {enabled.ToString().ToLower()}
-                    }}
-                ";
-
-                RunPowerShell(script);
-            }
-            catch { }
-        }
-
-        private void DisableIPv6OnInterfaces(List<string> interfaces)
-        {
-            var ipv6State = new Dictionary<string, bool>();
-
             foreach (var iface in interfaces)
-            {
-                try
-                {
-                    var script = $@"
-                        $binding = Get-NetAdapterBinding -Name '{iface}' -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue
-                        if ($binding -and $binding.Enabled) {{
-                            Disable-NetAdapterBinding -Name '{iface}' -ComponentID ms_tcpip6
-                            Write-Output 'disabled'
-                        }}
-                    ";
-
-                    var result = RunPowerShell(script);
-                    ipv6State[iface] = result.Contains("disabled");
-                }
-                catch { }
-            }
-
-            // Save state for restoration
-            if (ipv6State.Count > 0)
-            {
-                try
-                {
-                    var json = System.Text.Json.JsonSerializer.Serialize(ipv6State);
-                    Directory.CreateDirectory(Path.GetDirectoryName(AppSettings.KillSwitchStatePath)!);
-                    File.WriteAllText(AppSettings.KillSwitchStatePath, json);
-                }
-                catch { }
-            }
+                CreateOrUpdateRule($"{RulePrefix}_Allow_{iface}", iface, allow: true);
         }
 
-        private void EnableIPv6OnInterfaces()
+        private void ApplyBlockRules(List<string> interfaces)
         {
-            Dictionary<string, bool>? ipv6State = null;
+            foreach (var iface in interfaces)
+                CreateOrUpdateRule($"{RulePrefix}_Block_{iface}", iface, allow: false);
+        }
+
+        /// <summary>
+        /// Creates or updates a Windows Firewall rule targeted at a specific network interface.
+        /// </summary>
+        private void CreateOrUpdateRule(string name, string iface, bool allow)
+        {
+            Log($"Applying rule: '{name}' for target interface: '{iface}'");
+
+            INetFwRule? rule = null;
+            try { rule = _policy.Rules.Item(name); } catch { }
+
+            bool isNew = rule == null;
+
+            if (isNew)
+            {
+                Type ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule")!;
+                rule = (INetFwRule)Activator.CreateInstance(ruleType)!;
+            }
+
+            rule!.Name = name;
+            rule.Description = "Freyja KillSwitch Rule";
+            rule.Direction = NET_FW_RULE_DIRECTION_.NET_FW_RULE_DIR_OUT;
+            rule.Action = allow ? NET_FW_ACTION_.NET_FW_ACTION_ALLOW : NET_FW_ACTION_.NET_FW_ACTION_BLOCK;
+            rule.Protocol = (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_ANY;
+            rule.Profiles = (int)NET_FW_PROFILE_TYPE2_.NET_FW_PROFILE2_ALL;
 
             try
             {
-                if (File.Exists(AppSettings.KillSwitchStatePath))
+                rule.Interfaces = new object[] { iface };
+                rule.Enabled = true;
+
+                if (isNew)
                 {
-                    var json = File.ReadAllText(AppSettings.KillSwitchStatePath);
-                    ipv6State = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, bool>>(json);
+                    _policy.Rules.Add(rule);
+                    Log($"Successfully added rule '{name}' to firewall policy.");
                 }
             }
-            catch { }
+            catch (COMException ex) when ((uint)ex.ErrorCode == 0x80070490)
+            {
+                Log($"[NOTICE] Adapter '{iface}' is offline. Skipping rule creation for '{name}'.");
+            }
+            catch (Exception ex)
+            {
+                Log($"[CRITICAL] Failed adding rule '{name}': {ex.Message}");
+            }
+        }
 
-            var allInterfaces = GetAllInterfaceNames();
+        /// <summary>
+        /// Configures explicit destination allow rules for Tailscale control plane and DERP relay endpoints.
+        /// </summary>
+        private void ApplyTailscaleRule(List<string> ips)
+        {
+            if (ips == null || ips.Count == 0)
+            {
+                Log("Tailscale IP list is empty. Skipping Tailscale rule.");
+                return;
+            }
 
-            foreach (var iface in allInterfaces)
+            string ipCsv = string.Join(",", ips.Where(ip => !string.IsNullOrWhiteSpace(ip)));
+
+            INetFwRule? rule = null;
+            try { rule = _policy.Rules.Item(TailscaleRuleName); } catch { }
+
+            bool isNew = rule == null;
+
+            if (isNew)
+            {
+                Type ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule")!;
+                rule = (INetFwRule)Activator.CreateInstance(ruleType)!;
+            }
+
+            rule!.Name = TailscaleRuleName;
+            rule.Description = "Allow Tailscale DERP + control plane";
+            rule.Direction = NET_FW_RULE_DIRECTION_.NET_FW_RULE_DIR_OUT;
+            rule.Action = NET_FW_ACTION_.NET_FW_ACTION_ALLOW;
+            rule.Protocol = (int)NET_FW_IP_PROTOCOL_.NET_FW_IP_PROTOCOL_ANY;
+            rule.Profiles = (int)NET_FW_PROFILE_TYPE2_.NET_FW_PROFILE2_ALL;
+            rule.InterfaceTypes = "All";
+            rule.RemoteAddresses = ipCsv;
+            rule.Enabled = true;
+
+            if (isNew)
             {
                 try
                 {
-                    bool shouldEnable = ipv6State == null || !ipv6State.ContainsKey(iface) || ipv6State[iface];
-
-                    if (shouldEnable)
-                    {
-                        var script = $@"
-                            Enable-NetAdapterBinding -Name '{iface}' -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue
-                        ";
-                        RunPowerShell(script);
-                    }
+                    _policy.Rules.Add(rule);
+                    Log($"Successfully added '{TailscaleRuleName}' to firewall policy.");
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Log($"[CRITICAL] Failed adding '{TailscaleRuleName}': {ex.Message}");
+                }
             }
         }
 
-        private List<KillSwitchRule> GetKillSwitchRules()
+        /// <summary>
+        /// Collects and purges all firewall rules created under the service prefix.
+        /// </summary>
+        private void RemoveAllKillswitchRules()
         {
-            var rules = new List<KillSwitchRule>();
-
+            var rulesToRemove = new List<string>();
             try
             {
-                var output = RunNetSh("advfirewall firewall show rule name=all");
-                var lines = output.Split('\n');
-
-                KillSwitchRule? currentRule = null;
-
-                foreach (var line in lines)
+                foreach (INetFwRule rule in _policy.Rules)
                 {
-                    var trimmed = line.Trim();
-
-                    if (trimmed.StartsWith("Rule Name:"))
+                    if (rule.Name != null && rule.Name.StartsWith(RulePrefix, StringComparison.OrdinalIgnoreCase))
                     {
-                        if (currentRule != null && currentRule.Name.StartsWith(RulePrefix))
-                        {
-                            rules.Add(currentRule);
-                        }
-
-                        currentRule = new KillSwitchRule
-                        {
-                            Name = trimmed.Substring("Rule Name:".Length).Trim()
-                        };
-                    }
-                    else if (currentRule != null)
-                    {
-                        if (trimmed.StartsWith("Enabled:"))
-                        {
-                            currentRule.Enabled = trimmed.Contains("Yes");
-                        }
-                        else if (trimmed.StartsWith("Direction:"))
-                        {
-                            currentRule.Direction = trimmed.Substring("Direction:".Length).Trim();
-                        }
-                        else if (trimmed.StartsWith("Action:"))
-                        {
-                            currentRule.Action = trimmed.Substring("Action:".Length).Trim();
-                        }
+                        rulesToRemove.Add(rule.Name);
                     }
                 }
 
-                if (currentRule != null && currentRule.Name.StartsWith(RulePrefix))
+                foreach (var ruleName in rulesToRemove)
                 {
-                    rules.Add(currentRule);
+                    try { _policy.Rules.Remove(ruleName); } catch { }
                 }
             }
-            catch { }
-
-            return rules;
-        }
-
-        private string RunNetSh(string arguments)
-        {
-            return RunCommand("netsh", arguments);
-        }
-
-        private string RunPowerShell(string script)
-        {
-            return RunCommand("powershell", $"-NoProfile -ExecutionPolicy Bypass -Command \"{script.Replace("\"", "\\\"")}\"");
-        }
-
-        private string RunCommand(string fileName, string arguments)
-        {
-            try
+            catch (Exception ex)
             {
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = fileName,
-                    Arguments = arguments,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    Verb = "runas"
-                };
-
-                using var process = Process.Start(startInfo);
-                if (process == null) return "";
-
-                var output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
-                return output;
-            }
-            catch
-            {
-                return "";
+                Log($"Error removing rules: {ex.Message}");
             }
         }
-    }
 
-    public class KillSwitchRule
-    {
-        public string Name { get; set; } = "";
-        public bool Enabled { get; set; }
-        public string Direction { get; set; } = "";
-        public string Action { get; set; } = "";
+        private void RemoveTailscaleRule()
+        {
+            try { _policy.Rules.Remove(TailscaleRuleName); } catch { }
+        }
+
+        private void Log(string message)
+        {
+            string formatted = $"[KillSwitchLog {DateTime.Now:HH:mm:ss.fff}] {message}";
+            Debug.WriteLine(formatted);
+            Console.WriteLine(formatted);
+        }
     }
 }

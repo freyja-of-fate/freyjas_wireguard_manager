@@ -8,6 +8,7 @@ namespace FreyjasWireGuardManager.Services
     {
         public string? ConfigDirectory { get; set; }
         public bool AutoStartOnBoot { get; set; } = false;
+        public bool TailscaleIntegration { get; set; } = true;
     }
 
     public class SettingsService
@@ -77,6 +78,13 @@ namespace FreyjasWireGuardManager.Services
             _settings.AutoStartOnBoot = enabled;
             Save(_settings);
         }
+
+        public void SetTailscaleIntegration(bool enabled)
+        {
+            _settings.TailscaleIntegration = enabled;
+            Save(_settings);
+        }
+
 
         public void InitializeAppSettings()
         {

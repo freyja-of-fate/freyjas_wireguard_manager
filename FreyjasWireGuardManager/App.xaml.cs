@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using FreyjasWireGuardManager.Services;
+using FreyjasWireGuardManager.ViewModels;
 
 namespace FreyjasWireGuardManager
 {
@@ -11,8 +12,20 @@ namespace FreyjasWireGuardManager
         {
             base.OnStartup(e);
 
+            // Construct services
             Settings = new SettingsService();
-            Settings.InitializeAppSettings();
+            var tailscale = new TailscaleDerpService();
+            var killSwitch = new KillSwitchService(Settings, tailscale);
+            var wg = new WireGuardService();
+            var appState = new AppStateService();
+
+            // Construct MainWindow with services
+            var mainWindow = new MainWindow(wg, Settings)
+            {
+                DataContext = new MainViewModel(wg, killSwitch, appState)
+            };
+
+            mainWindow.Show();
         }
     }
 }

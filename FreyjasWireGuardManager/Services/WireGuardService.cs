@@ -10,8 +10,13 @@ namespace FreyjasWireGuardManager.Services
 {
     public class WireGuardService
     {
-        private const string WireGuardExe = @"C:\Program Files\WireGuard\wireguard.exe";
-        private const string InterfaceName = "wg0";
+        private string InterfaceName => AppSettings.InterfaceName;
+        private string WireGuardExe => AppSettings.WireGuardExe;
+
+        public void ApplyConfig(string configPath)
+        {
+            File.Copy(configPath, AppSettings.FWGConfigPath, overwrite: true);
+        }
 
         public bool ServiceExists()
         {
@@ -46,15 +51,12 @@ namespace FreyjasWireGuardManager.Services
             var process = Process.Start(processInfo);
             process?.WaitForExit();
 
-            // Wait for service to be running, then stop it
             string serviceName = $"WireGuardTunnel${InterfaceName}";
 
             try
             {
                 using var sc = new ServiceController(serviceName);
-                // Wait up to 10 seconds for it to start
                 sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(10));
-                // Now stop it
                 sc.Stop();
                 sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
             }
@@ -63,14 +65,11 @@ namespace FreyjasWireGuardManager.Services
                 // Service might not have started, ignore
             }
 
-            // Set to manual start by default
             SetAutoStart(false);
         }
 
         public void RemoveTunnel()
         {
-            string serviceName = $"WireGuardTunnel${InterfaceName}";
-
             var processInfo = new ProcessStartInfo
             {
                 FileName = WireGuardExe,
@@ -146,7 +145,6 @@ namespace FreyjasWireGuardManager.Services
             try
             {
                 using var sc = new ServiceController(serviceName);
-                // Use sc.exe to query start type
                 var startInfo = new ProcessStartInfo
                 {
                     FileName = "sc.exe",
@@ -162,8 +160,6 @@ namespace FreyjasWireGuardManager.Services
                 var output = process.StandardOutput.ReadToEnd();
                 process.WaitForExit();
 
-                // Look for START_TYPE
-                // AUTO_START = 2, DEMAND_START = 3, DISABLED = 4
                 return output.Contains("AUTO_START") || output.Contains("START_TYPE : 2");
             }
             catch
@@ -200,7 +196,7 @@ namespace FreyjasWireGuardManager.Services
         public void SwitchServer(string serverConfigPath)
         {
             StopTunnel();
-            File.Copy(serverConfigPath, AppSettings.Wg0ConfigPath, overwrite: true);
+            File.Copy(serverConfigPath, AppSettings.FWGConfigPath, overwrite: true);
             StartTunnel();
         }
     }

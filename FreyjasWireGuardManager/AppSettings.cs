@@ -22,9 +22,9 @@ namespace FreyjasWireGuardManager.Services
             }
         }
 
-        public static string Wg0ConfigPath => Path.Combine(ConfigDirectory, "wg0.conf");
+        public static string FWGConfigPath => Path.Combine(ConfigDirectory, "fwg.conf");
         public static string ServersPath => Path.Combine(ConfigDirectory, "servers");
-        public static string InterfaceName { get; } = "wg0";
+        public static string InterfaceName { get; } = "fwg";
 
         public static string KillSwitchStatePath => Path.Combine(ConfigDirectory, "killswitch-state.json");
         public static string AppStatePath => Path.Combine(ConfigDirectory, "app-state.json");

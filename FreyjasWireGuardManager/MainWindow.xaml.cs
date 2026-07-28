@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using FreyjasWireGuardManager.Services;
 using FreyjasWireGuardManager.ViewModels;
 using FreyjasWireGuardManager.Views;
 
@@ -6,9 +7,14 @@ namespace FreyjasWireGuardManager
 {
     public partial class MainWindow : Window
     {
-        public MainWindow()
+        private readonly WireGuardService _wgService;
+        private readonly SettingsService _settings;
+
+        public MainWindow(WireGuardService wgService, SettingsService settings)
         {
             InitializeComponent();
+            _wgService = wgService;
+            _settings = settings;
         }
 
         private void OnSelectServerClick(object sender, RoutedEventArgs e)
@@ -31,7 +37,10 @@ namespace FreyjasWireGuardManager
 
         private void OnSettingsClick(object sender, RoutedEventArgs e)
         {
-            var settingsWindow = new SettingsWindow { Owner = this };
+            var settingsWindow = new SettingsWindow(_wgService, _settings)
+            {
+                Owner = this
+            };
             settingsWindow.ShowDialog();
         }
     }

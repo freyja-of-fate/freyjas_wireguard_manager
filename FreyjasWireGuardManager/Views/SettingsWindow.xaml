@@ -1,7 +1,7 @@
 ﻿<Window x:Class="FreyjasWireGuardManager.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Height="400" Width="500"
+        Title="Settings" Height="480" Width="500"
         WindowStartupLocation="CenterOwner" ResizeMode="CanMinimize"
         Background="#1a1a2e">
 
@@ -79,16 +79,14 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
         <Border Grid.Row="0" Background="{StaticResource HeaderBrush}" Padding="20,15">
             <TextBlock Text="Settings" FontSize="20" 
                        FontWeight="Bold" Foreground="{StaticResource TextBrush}" 
                        VerticalAlignment="Center"/>
         </Border>
 
-        <!-- Content -->
         <StackPanel Grid.Row="1" Margin="20,20,20,0" VerticalAlignment="Top">
-            <!-- Config Directory -->
+
             <TextBlock Text="Config Directory" Foreground="{StaticResource MutedTextBrush}" 
                        FontSize="12" Margin="0,0,0,8"/>
 
@@ -111,7 +109,33 @@
                 </Grid>
             </Border>
 
-            <!-- Auto-start on boot -->
+            <TextBlock Text="Network Integration" Foreground="{StaticResource MutedTextBrush}" 
+                       FontSize="12" Margin="0,0,0,8"/>
+
+            <Border Background="{StaticResource CardBrush}" CornerRadius="10" Padding="15" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock Text="Tailscale Integration" 
+                                   Foreground="{StaticResource TextBrush}" 
+                                   FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="Allow Tailscale DERP &amp; control plane traffic through Kill Switch" 
+                                   Foreground="{StaticResource MutedTextBrush}" 
+                                   FontSize="12" Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <CheckBox Grid.Column="1" x:Name="TailscaleCheckBox"
+                              Style="{StaticResource ToggleSwitch}"
+                              VerticalAlignment="Center"
+                              Checked="OnTailscaleChecked"
+                              Unchecked="OnTailscaleUnchecked"/>
+                </Grid>
+            </Border>
+
             <TextBlock Text="VPN Connection" Foreground="{StaticResource MutedTextBrush}" 
                        FontSize="12" Margin="0,0,0,8"/>
 
@@ -140,7 +164,6 @@
             </Border>
         </StackPanel>
 
-        <!-- Footer -->
         <Border Grid.Row="2" Padding="20,15,20,20">
             <Button Content="Close" Width="100" Height="40" 
                     Style="{StaticResource ModernButton}" Click="OnCloseClick"/>
