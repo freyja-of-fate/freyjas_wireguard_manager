@@ -1,5 +1,8 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using FreyjasWireGuardManager.Services;
 
@@ -33,6 +36,12 @@ namespace FreyjasWireGuardManager.Views
 
             // Load Tailscale setting
             TailscaleCheckBox.IsChecked = settings.TailscaleIntegration;
+
+            // Load theme selection
+            var currentTheme = settings.ThemeName;
+            ThemeComboBox.SelectedItem = ThemeComboBox.Items
+                .Cast<ComboBoxItem>()
+                .FirstOrDefault(item => item.Content.ToString()!.Equals(currentTheme, StringComparison.OrdinalIgnoreCase));
 
             // Load auto-start setting
             if (_wgService.ServiceExists())
@@ -72,6 +81,22 @@ namespace FreyjasWireGuardManager.Views
 
                 MessageBox.Show("Config directory changed. Please restart the application for changes to take full effect.",
                                "Settings Saved", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isLoading) return;
+
+            if (ThemeComboBox.SelectedItem is ComboBoxItem selectedItem && selectedItem.Content is string themeName)
+            {
+                // 1. Swap the theme styles globally right away
+                ThemeService.ApplyTheme(themeName);
+
+                // 2. Save preference to json via your settings service
+                var settings = _settings.GetSettings();
+                settings.ThemeName = themeName;
+                _settings.Save(settings);
             }
         }
 

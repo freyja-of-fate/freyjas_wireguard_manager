@@ -12,8 +12,13 @@ namespace FreyjasWireGuardManager
         {
             base.OnStartup(e);
 
-            // Construct services
+            // Construct core services
             Settings = new SettingsService();
+
+            // Apply the saved theme immediately on startup
+            var currentSettings = Settings.GetSettings();
+            ThemeService.ApplyTheme(currentSettings.ThemeName);
+
             var tailscale = new TailscaleDerpService();
             var killSwitch = new KillSwitchService(Settings, tailscale);
             var wg = new WireGuardService();

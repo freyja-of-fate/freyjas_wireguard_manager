@@ -9,6 +9,8 @@ namespace FreyjasWireGuardManager.Services
         public string? ConfigDirectory { get; set; }
         public bool AutoStartOnBoot { get; set; } = false;
         public bool TailscaleIntegration { get; set; } = true;
+
+        public string ThemeName { get; set; } = "Dark";
     }
 
     public class SettingsService

@@ -3,39 +3,100 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Settings" Height="480" Width="500"
         WindowStartupLocation="CenterOwner" ResizeMode="CanMinimize"
-        Background="#1a1a2e">
+        Background="{DynamicResource WindowBackground}">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="CardBrush" Color="#16213e"/>
-        <SolidColorBrush x:Key="HeaderBrush" Color="#0f0f1a"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#6c5ce7"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#ffffff"/>
-        <SolidColorBrush x:Key="MutedTextBrush" Color="#a0a0b0"/>
         <SolidColorBrush x:Key="RunningBrush" Color="#00d26a"/>
         <SolidColorBrush x:Key="InactiveBrush" Color="#747d8c"/>
-        <SolidColorBrush x:Key="ButtonBrush" Color="#2d2d44"/>
-        <SolidColorBrush x:Key="ButtonHoverBrush" Color="#3d3d54"/>
+
+        <Style TargetType="{x:Type ScrollBar}">
+            <Setter Property="Stylus.IsFlicksEnabled" Value="false"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ScrollBar}">
+                        <Grid x:Name="Bg" Background="Transparent" Width="5" SnapsToDevicePixels="true">
+                            <Track x:Name="PART_Track" IsDirectionReversed="true" IsEnabled="{TemplateBinding IsMouseOver}">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Background="Transparent"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Background="Transparent"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Background="{DynamicResource MutedTextBrush}">
+                                        <Thumb.Style>
+                                            <Style TargetType="Thumb">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Thumb">
+                                                            <Border x:Name="thumbBorder" Background="{TemplateBinding Background}" CornerRadius="2.5" Margin="1,0"/>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="thumbBorder" Property="Background" Value="{DynamicResource TextBrush}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </Thumb.Style>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CenteredComboBoxItem" TargetType="ComboBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="ModernButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource ButtonBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ButtonBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="12,8">
+                        <Border x:Name="border" 
+                                Background="{TemplateBinding Background}" 
+                                CornerRadius="6" Padding="12,8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource ButtonHoverBrush}"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
         <Style x:Key="ToggleSwitch" TargetType="CheckBox">
@@ -46,7 +107,7 @@
                             <Border x:Name="SwitchTrack" 
                                     Width="50" Height="26" 
                                     CornerRadius="13"
-                                    Background="{StaticResource InactiveBrush}"
+                                    Background="{DynamicResource InactiveBrush}"
                                     Padding="3">
                                 <Border x:Name="SwitchThumb" 
                                         Width="20" Height="20"
@@ -79,94 +140,126 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource HeaderBrush}" Padding="20,15">
+        <Border Grid.Row="0" Background="{DynamicResource HeaderBrush}" Padding="20,15">
             <TextBlock Text="Settings" FontSize="20" 
-                       FontWeight="Bold" Foreground="{StaticResource TextBrush}" 
+                       FontWeight="Bold" Foreground="{DynamicResource TextBrush}" 
                        VerticalAlignment="Center"/>
         </Border>
 
-        <StackPanel Grid.Row="1" Margin="20,20,20,0" VerticalAlignment="Top">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="20,20,12,20">
+            <StackPanel VerticalAlignment="Top">
 
-            <TextBlock Text="Config Directory" Foreground="{StaticResource MutedTextBrush}" 
-                       FontSize="12" Margin="0,0,0,8"/>
+                <TextBlock Text="Appearance" Foreground="{DynamicResource MutedTextBrush}" 
+                           FontSize="12" Margin="0,0,0,8"/>
 
-            <Border Background="{StaticResource CardBrush}" CornerRadius="10" Padding="15" Margin="0,0,0,15">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource CardBrush}" CornerRadius="10" Padding="15" Margin="0,0,0,15">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Column="0" x:Name="ConfigPathText" 
-                               Text="Loading..." 
-                               Foreground="{StaticResource TextBrush}" 
-                               FontSize="13" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" ToolTip=""/>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="Theme" 
+                                       Foreground="{DynamicResource TextBrush}" 
+                                       FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Choose between dark and light appearance" 
+                                       Foreground="{DynamicResource MutedTextBrush}" 
+                                       FontSize="12" Margin="0,4,0,0"/>
+                        </StackPanel>
 
-                    <Button Grid.Column="1" Content="Change" Width="80" Height="32" 
-                            Margin="15,0,0,0"
-                            Style="{StaticResource ModernButton}" Click="OnChangeClick"/>
-                </Grid>
-            </Border>
+                        <ComboBox Grid.Column="1" x:Name="ThemeComboBox" Width="120" Height="32"
+                                  VerticalAlignment="Center"
+                                  VerticalContentAlignment="Center"
+                                  ItemContainerStyle="{StaticResource CenteredComboBoxItem}"
+                                  SelectionChanged="OnThemeSelectionChanged">
+                            <ComboBoxItem Content="Dark"/>
+                            <ComboBoxItem Content="Light"/>
+                        </ComboBox>
+                    </Grid>
+                </Border>
 
-            <TextBlock Text="Network Integration" Foreground="{StaticResource MutedTextBrush}" 
-                       FontSize="12" Margin="0,0,0,8"/>
+                <TextBlock Text="Config Directory" Foreground="{DynamicResource MutedTextBrush}" 
+                           FontSize="12" Margin="0,0,0,8"/>
 
-            <Border Background="{StaticResource CardBrush}" CornerRadius="10" Padding="15" Margin="0,0,0,15">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource CardBrush}" CornerRadius="10" Padding="15" Margin="0,0,0,15">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <TextBlock Text="Tailscale Integration" 
-                                   Foreground="{StaticResource TextBrush}" 
-                                   FontSize="14" FontWeight="SemiBold"/>
-                        <TextBlock Text="Allow Tailscale DERP &amp; control plane traffic through Kill Switch" 
-                                   Foreground="{StaticResource MutedTextBrush}" 
-                                   FontSize="12" Margin="0,4,0,0"/>
-                    </StackPanel>
+                        <TextBlock Grid.Column="0" x:Name="ConfigPathText" 
+                                   Text="Loading..." 
+                                   Foreground="{DynamicResource TextBrush}" 
+                                   FontSize="13" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" ToolTip=""/>
 
-                    <CheckBox Grid.Column="1" x:Name="TailscaleCheckBox"
-                              Style="{StaticResource ToggleSwitch}"
-                              VerticalAlignment="Center"
-                              Checked="OnTailscaleChecked"
-                              Unchecked="OnTailscaleUnchecked"/>
-                </Grid>
-            </Border>
+                        <Button Grid.Column="1" Content="Change" Width="80" Height="32" 
+                                Margin="15,0,0,0"
+                                Style="{DynamicResource ModernButton}" Click="OnChangeClick"/>
+                    </Grid>
+                </Border>
 
-            <TextBlock Text="VPN Connection" Foreground="{StaticResource MutedTextBrush}" 
-                       FontSize="12" Margin="0,0,0,8"/>
+                <TextBlock Text="Network Integration" Foreground="{DynamicResource MutedTextBrush}" 
+                           FontSize="12" Margin="0,0,0,8"/>
 
-            <Border Background="{StaticResource CardBrush}" CornerRadius="10" Padding="15">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource CardBrush}" CornerRadius="10" Padding="15" Margin="0,0,0,15">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <TextBlock Text="Auto-start on boot" 
-                                   Foreground="{StaticResource TextBrush}" 
-                                   FontSize="14" FontWeight="SemiBold"/>
-                        <TextBlock Text="Automatically connect VPN when Windows starts" 
-                                   Foreground="{StaticResource MutedTextBrush}" 
-                                   FontSize="12" Margin="0,4,0,0"/>
-                    </StackPanel>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="Tailscale Integration" 
+                                       Foreground="{DynamicResource TextBrush}" 
+                                       FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Allow Tailscale DERP &amp; control plane traffic through Kill Switch" 
+                                       Foreground="{DynamicResource MutedTextBrush}" 
+                                       FontSize="12" Margin="0,4,0,0"/>
+                        </StackPanel>
 
-                    <CheckBox Grid.Column="1" x:Name="AutoStartCheckBox"
-                              Style="{StaticResource ToggleSwitch}"
-                              VerticalAlignment="Center"
-                              Checked="OnAutoStartChecked"
-                              Unchecked="OnAutoStartUnchecked"/>
-                </Grid>
-            </Border>
-        </StackPanel>
+                        <CheckBox Grid.Column="1" x:Name="TailscaleCheckBox"
+                                  Style="{DynamicResource ToggleSwitch}"
+                                  VerticalAlignment="Center"
+                                  Checked="OnTailscaleChecked"
+                                  Unchecked="OnTailscaleUnchecked"/>
+                    </Grid>
+                </Border>
+
+                <TextBlock Text="VPN Connection" Foreground="{DynamicResource MutedTextBrush}" 
+                           FontSize="12" Margin="0,0,0,8"/>
+
+                <Border Background="{DynamicResource CardBrush}" CornerRadius="10" Padding="15">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="Auto-start on boot" 
+                                       Foreground="{DynamicResource TextBrush}" 
+                                       FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Automatically connect VPN when Windows starts" 
+                                       Foreground="{DynamicResource MutedTextBrush}" 
+                                       FontSize="12" Margin="0,4,0,0"/>
+                        </StackPanel>
+
+                        <CheckBox Grid.Column="1" x:Name="AutoStartCheckBox"
+                                  Style="{DynamicResource ToggleSwitch}"
+                                  VerticalAlignment="Center"
+                                  Checked="OnAutoStartChecked"
+                                  Unchecked="OnAutoStartUnchecked"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
 
         <Border Grid.Row="2" Padding="20,15,20,20">
             <Button Content="Close" Width="100" Height="40" 
-                    Style="{StaticResource ModernButton}" Click="OnCloseClick"/>
+                    Style="{DynamicResource ModernButton}" Click="OnCloseClick"/>
         </Border>
     </Grid>
 </Window>
