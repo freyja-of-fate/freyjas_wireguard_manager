@@ -9,8 +9,8 @@ namespace FreyjasWireGuardManager.Services
         public string? ConfigDirectory { get; set; }
         public bool AutoStartOnBoot { get; set; } = false;
         public bool TailscaleIntegration { get; set; } = true;
-
         public string ThemeName { get; set; } = "Dark";
+        public bool KillSwitch { get; set; } = false;
     }
 
     public class SettingsService
@@ -84,6 +84,12 @@ namespace FreyjasWireGuardManager.Services
         public void SetTailscaleIntegration(bool enabled)
         {
             _settings.TailscaleIntegration = enabled;
+            Save(_settings);
+        }
+
+        public void SetKillSwitch(bool enabled)
+        {
+            _settings.KillSwitch = enabled;
             Save(_settings);
         }
 

@@ -23,9 +23,6 @@ namespace FreyjasWireGuardManager.Services
         private readonly SettingsService _settingsService;
         private readonly TailscaleDerpService _tailscaleService;
 
-        // Tracks explicit user intent to avoid false re-activation when tunnel events fire
-        private bool _userWantsKillSwitch = false;
-
         public KillSwitchService(SettingsService settingsService, TailscaleDerpService tailscaleService)
         {
             _settingsService = settingsService;
@@ -43,14 +40,14 @@ namespace FreyjasWireGuardManager.Services
         /// <summary>
         /// Returns the user's intended state for the KillSwitch.
         /// </summary>
-        public bool IsEnabled() => _userWantsKillSwitch;
+        public bool IsEnabled() => _settingsService.GetSettings().KillSwitch;
 
         /// <summary>
         /// Enforces physical interface block rules and configures tunnel exception rules.
         /// </summary>
         public async Task EnableAsync()
         {
-            _userWantsKillSwitch = true;
+            _settingsService.SetKillSwitch(true);
             Log("Starting KillSwitch Enable sequence...");
 
             // Query active adapters in a single OS call to prevent repeated NDIS enumeration overhead
@@ -81,7 +78,7 @@ namespace FreyjasWireGuardManager.Services
         /// </summary>
         public Task DisableAsync()
         {
-            _userWantsKillSwitch = false;
+            _settingsService.SetKillSwitch(false);
             Log("Disabling KillSwitch rules...");
 
             RemoveAllKillswitchRules();
@@ -158,7 +155,7 @@ namespace FreyjasWireGuardManager.Services
         private async void OnSettingsChanged()
         {
             // If the KillSwitch is running, dynamically update Tailscale rules when settings change live
-            if (_userWantsKillSwitch)
+            if (IsEnabled())
             {
                 Log("Settings modified while KillSwitch is active. Syncing Tailscale rule state...");
                 await SyncTailscaleRuleStateAsync();
@@ -179,7 +176,7 @@ namespace FreyjasWireGuardManager.Services
                         var tsIps = await _tailscaleService.GetTailscaleIpsAsync();
 
                         // Double check user didn't turn off KillSwitch while awaiting network response
-                        if (_userWantsKillSwitch)
+                        if (IsEnabled())
                         {
                             ApplyTailscaleRule(tsIps);
                             Log("Tailscale rule applied/updated dynamically.");
